@@ -1,6 +1,3 @@
-import inspect
-import os
-import configparser
 import json
 import time
 import traceback
@@ -10,43 +7,9 @@ from pathlib import Path
 
 import mysql.connector as DatabaseConnector
 
-#If you've moved your config.ini file, set this variable to the path of the folder containing it (no trailing slash).
-CONFIG_PATH_OVERRIDE = None
+from OverhaulConfig import Config
 
-def dataFile(extraFolder):
-
-    filename = inspect.getframeinfo(inspect.currentframe()).filename
-    path = os.path.join(os.path.dirname(os.path.abspath(filename)), "../..")
-
-    dataLocation = str(path) + extraFolder
-
-    return(dataLocation)
-
-configPath = (CONFIG_PATH_OVERRIDE) if (CONFIG_PATH_OVERRIDE is not None) else (dataFile("/config"))
-
-if Path(configPath + "/config.ini").is_file():
-
-    config = configparser.ConfigParser()
-    config.read(dataFile("/config") + "/config.ini")
-
-    databaseInfo = config["Database"]
-
-else:
-
-    try:
-
-        databaseInfo = {}
-        databaseInfo["DatabaseServer"] = os.environ["ENV_FREIGHT_DATABASE_SERVER"]
-        databaseInfo["DatabasePort"] = os.environ["ENV_FREIGHT_DATABASE_PORT"]
-        databaseInfo["DatabaseUsername"] = os.environ["ENV_FREIGHT_DATABASE_USERNAME"]
-        databaseInfo["DatabasePassword"] = os.environ["ENV_FREIGHT_DATABASE_PASSWORD"]
-        databaseInfo["DatabaseName"] = os.environ["ENV_FREIGHT_DATABASE_NAME"]
-
-    except:
-
-        raise Warning("No Configuration File or Required Environment Variables Found!")
-    
-databaseInfo["DatabaseServer"] = databaseInfo["DatabaseServer"].replace("'", "").replace('"', "")
+configVariables = Config()
 
 def getTimeMark():
 
@@ -58,55 +21,63 @@ def makeLogEntry(passedDatabase, logType, logStatement):
     loggingCursor = passedDatabase.cursor(buffered=True)
 
     logInsert = "INSERT INTO logs (timestamp, type, actor, details) VALUES (%s, %s, %s, %s)"
-    loggingCursor.execute(logInsert, (int(time.time()), logType, "[System Importer]", logStatement))
+    loggingCursor.execute(logInsert, (int(time.time()), logType, "[Initial Setup]", logStatement))
     passedDatabase.commit()
 
     loggingCursor.close()
 
 def determineClass(data):
-    if "region_id" in data and data["region_id"] == 10000070:
+    if "regionID" in data and data["regionID"] == 10000070:
         return "Pochven"
-    elif "stargates" not in data or len(data["stargates"]) == 0:
+    elif "stargateIDs" not in data or len(data["stargateIDs"]) == 0:
         return "Wormhole"
-    elif data["security_status"] < 0:
+    elif data["securityStatus"] < 0:
         return "Nullsec"
-    elif data["security_status"] < 0.5:
+    elif data["securityStatus"] < 0.5:
         return "Lowsec"
     else:
         return "Highsec"
 
 def determineToAdd(data):
     return (
-        "security_status" in data
+        "securityStatus" in data
         and "position" in data
         and (
-            ("stargates" in data and len(data["stargates"]) != 0) #K-Space
+            ("stargateIDs" in data and len(data["stargateIDs"]) != 0) #K-Space
             or data["name"].startswith("J") #J-Space
-            or data["system_id"] == 31000005 #Thera
+            or data["solarSystemID"] == 31000005 #Thera
         )
-        and "region_id" in data
-        and data["region_id"] not in [10000019, 10000017, 10000004] #Jove Regions
+        and "regionID" in data
+        and data["regionID"] not in [10000019, 10000017, 10000004] #Jove Regions
     )
 
 print("[{Time}] Starting Update...\n".format(Time=getTimeMark()))
 
 sq1Database = DatabaseConnector.connect(
-    user=databaseInfo["DatabaseUsername"],
-    password=databaseInfo["DatabasePassword"],
-    host=databaseInfo["DatabaseServer"],
-    port=int(databaseInfo["DatabasePort"]),
-    database=databaseInfo["DatabaseName"]
+    user=configVariables.database.username,
+    password=configVariables.database.password,
+    host=configVariables.database.server,
+    port=int(configVariables.database.port),
+    database=configVariables.database.name
 )
+
 
 try:
 
-    with open(dataFile("/scripts/Python/Static") + "/geographicInformationV6.json") as systemsFile:
+    with open(Path(__file__).parent / "Static" / "geographicInformationV7.json") as systemsFile:
         systemsData = json.load(systemsFile)
 
+    with open(Path(__file__).parent / "Static" / "stationInformationV1.json") as stationsFile:
+        stationsData = json.load(stationsFile)
+
     systemsTuple = [
-        (id, data["name"], data["region_id"], data["region"], determineClass(data), data["security_status"], data["position"]["x"], data["position"]["y"], data["position"]["z"]) 
+        (id, data["name"], data["regionID"], data["regionName"], determineClass(data), data["securityStatus"], data["position"]["x"], data["position"]["y"], data["position"]["z"]) 
         for id, data in systemsData.items() 
         if determineToAdd(data)
+    ]
+    stationsTuple = [
+        (id, data["name"], data["solarSystemID"])
+        for id, data in stationsData.items()
     ]
 
     deletionCursor = sq1Database.cursor(buffered=True)
@@ -115,10 +86,16 @@ try:
 
     print("[{Time}] Deleting Systems...".format(Time=getTimeMark()))
     deletionCursor.execute("DELETE FROM evesystems")
+    print("[{Time}] Deleting Stations...".format(Time=getTimeMark()))
+    deletionCursor.execute("DELETE FROM evestations")
 
     print("[{Time}] Inserting Systems...".format(Time=getTimeMark()))
     systemsUpdate = "INSERT INTO evesystems (id, name, regionid, regionname, class, security, x, y, z) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)"
     updateCursor.executemany(systemsUpdate, systemsTuple)
+
+    print("[{Time}] Inserting Stations...".format(Time=getTimeMark()))
+    stationsUpdate = "INSERT INTO evestations (id, name, systemid) VALUES (%s, %s, %s)"
+    updateCursor.executemany(stationsUpdate, stationsTuple)
 
     optionsCheck = "SELECT iteration FROM options"
     checkCursor.execute(optionsCheck)
@@ -177,7 +154,7 @@ except:
 
     error = traceback.format_exc()
 
-    makeLogEntry(sq1Database, "Unknown System Importer Error", error)
+    makeLogEntry(sq1Database, "Unknown Initial Setup Error", error)
 
 sq1Database.close()
 

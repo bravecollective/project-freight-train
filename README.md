@@ -2,7 +2,7 @@
 
 Project Freight Train is a configurable rate calculator for freight services in Eve Online. It features a suite of configuration options, including standard routes, rush hauling, both broad and specific routing restrictions, custom volume and collateral limitations in a variety of scopes, and different pricing schemes for Jump Drive, Gate, Wormhole, and Pochven based hauling methods. 
 
-**Current Version: Truck - 3 - 2**
+**Current Version: Truck - 4 - 0**
 
 ## Requirements
 
@@ -34,7 +34,7 @@ This app requires the following:
 
 * Rename the Configuration File in `/config/config.ini.dist` to `/config/config.ini` and setup as needed.
   * If you need to move this file, you'll need to change the path it's accessed from in `/config/config.php` and `/scripts/Python/initialSetup.py`
-  * In the event that Eve's geography does change, run `/scripts/Python/systemMapper.py` to regenerate the data, followed by `/scripts/Python/initialSetup.py` to update the database. 
+  * In the event that Eve's geography does change, run `/scripts/Python/geographyMapper.py` to regenerate the data, followed by `/scripts/Python/initialSetup.py` to update the database. 
 * Rename `/config/frontPage.html.dist` to `/config/frontPage.html` and customize as desired.
 * Access the webserver at least once to initialize the database.
 * Run `/scripts/Python/initialSetup.py` to populate the database with static information about Eve's geography as well as default routing options.

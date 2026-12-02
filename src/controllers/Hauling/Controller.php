@@ -57,7 +57,7 @@
                     $this->versionVariables
                 );
 
-                $affiliationsCall = $esiHandler->call(endpoint: "/characters/affiliation/", characters: [$sourceCharacter], retries: 1);
+                $affiliationsCall = $esiHandler->call(method: "POST", endpoint: "/characters/affiliation", body: [$sourceCharacter], retries: 1);
 
                 if ($affiliationsCall["Success"]) {
 

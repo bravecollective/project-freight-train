@@ -1,3 +1,19 @@
+# Minor Version Update Truck - 1 - 0
+
+## Framework
+- Updated to Project Overhaul version Brick - 1 - 0
+
+## Python Scripts
+- Rewrote `systemMapper.py` (renamed to `geographyMapper.py`) to use the SDE.
+- The `geographicInformationV#.json` file has been redesigned using SDE data.
+- Created `stationInformationV#.json` and the `evestations` database table to cache station names from the SDE.
+
+### UPDATE INSTRUCTIONS (From Version Pickup – 0 – *)
+
+1. Sync up files with the repository.
+2. Connect to the webserver.
+3. Run `initialSetup.py`.
+
 # Patch Version Update Truck - 3 - 2
 
 ## Bugfixes

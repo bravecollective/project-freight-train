@@ -128,7 +128,7 @@
 
         private function confirmCharacterID($characterID, $characterName) {
 
-            $namesCall = $this->esiHandler->call(endpoint: "/universe/names/", ids: [$characterID], retries: 1);
+            $namesCall = $this->esiHandler->call(method: "POST", endpoint: "/universe/names", body: [$characterID], retries: 1);
 
             if ($namesCall["Success"]) {
 

@@ -263,7 +263,13 @@
         private function gatePriceCheck($originData, $destinationData, $collateral, $volume, &$quote) {
 
             $routeCall = $this->esiHandler->call(
-                endpoint: "/route/{origin_system_id}/{destination_system_id}/",
+                method: "POST", 
+                endpoint: "/route/{origin_system_id}/{destination_system_id}",
+                body: [
+                    "avoid_systems" => [],
+                    "connections" => [],
+                    "preference" => "Shorter"
+                ],
                 origin_system_id: $originData["id"],
                 destination_system_id: $destinationData["id"],
                 retries: 1

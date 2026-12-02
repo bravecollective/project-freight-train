@@ -44,6 +44,15 @@
     );
 
     $siteDatabase->register(
+        "evestations",
+        ["Name" => "id", "Type" => "BIGINT", "Special" => "PRIMARY KEY"],
+        ["Name" => "name", "Type" => "VARCHAR(255)"], 
+        ["Name" => "systemid", "Type" => "BIGINT"], 
+        ["Name" => "", "Type" => "", "Special" => "INDEX (name)"],
+        ["Name" => "", "Type" => "", "Special" => "INDEX (systemid)"]
+    );
+
+    $siteDatabase->register(
         "options",
         ["Name" => "iteration", "Type" => "BIGINT", "Special" => "primary key AUTO_INCREMENT"],
         ["Name" => "contractcorporation", "Type" => "TEXT"], 

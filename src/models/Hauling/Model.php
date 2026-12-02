@@ -52,7 +52,8 @@
             for ($page = 1; $page <= $maxPage; $page++) {
 
                 $contractsRequest = $esiHandler->call(
-                    endpoint: "/corporations/{corporation_id}/contracts/", 
+                    method: "GET",
+                    endpoint: "/corporations/{corporation_id}/contracts", 
                     corporation_id: $this->controller->sourceCorporationID, 
                     page: $page, 
                     retries: 1
@@ -147,7 +148,7 @@
 
             foreach (array_chunk($charactersToCheck, 995) as $subLists) {
 
-                $affiliationsCall = $esiHandler->call(endpoint: "/characters/affiliation/", characters: $subLists, retries: 1);
+                $affiliationsCall = $esiHandler->call(method: "POST", endpoint: "/characters/affiliation", body: $subLists, retries: 1);
 
                 if ($affiliationsCall["Success"]) {
 
@@ -188,7 +189,7 @@
 
             foreach (array_chunk($idsToParse, 995) as $subLists) {
 
-                $namesCall = $esiHandler->call(endpoint: "/universe/names/", ids: $subLists, retries: 1);
+                $namesCall = $esiHandler->call(method: "POST", endpoint: "/universe/names", body: $subLists, retries: 1);
 
                 if ($namesCall["Success"]) {
 
@@ -222,7 +223,7 @@
 
             foreach ($citadelsToCheck as $eachCitadel) {
 
-                $citadelsCall = $esiHandler->call(endpoint: "/universe/structures/{structure_id}/", structure_id: $eachCitadel, retries: 1);
+                $citadelsCall = $esiHandler->call(method: "GET", endpoint: "/universe/structures/{structure_id}", structure_id: $eachCitadel, retries: 1);
 
                 if ($citadelsCall["Success"]) {
 
@@ -243,22 +244,30 @@
 
             $stationData = [];
 
-            foreach ($stationsToCheck as $eachStation) {
+            if (!empty($stationsToCheck)) {
 
-                $stationsCall = $esiHandler->call(endpoint: "/universe/stations/{station_id}/", station_id: $eachStation, retries: 1);
-
-                if ($stationsCall["Success"]) {
-
-                    $stationData[$eachStation] = $stationsCall["Data"];
-
-                    if (!in_array($stationsCall["Data"]["system_id"], $distinctSystems)) {
-                        $distinctSystems[] = $stationsCall["Data"]["system_id"];
-                    }
-
+                $stationCounter = 0;
+                $stationQueryConditions = [];
+                foreach ($stationsToCheck as $eachStation) {
+                    $stationQueryConditions[(":station_" . $stationCounter++)] = $eachStation;
+                    $stationCounter++;
                 }
-                else {
 
-                    throw new \Exception("Failed to data for a contract station.");
+                $stationQuery = $this->databaseConnection->prepare("
+                    SELECT id, name, systemid FROM evestations WHERE id IN (" . implode(", ", array_keys($stationQueryConditions)) . ")
+                ");
+                foreach ($stationQueryConditions as $eachPlaceholder => $eachStation) {
+                    $stationQuery->bindValue($eachPlaceholder, $eachStation, \PDO::PARAM_INT);
+                }
+                $stationQuery->execute();
+
+                while ($stationQueryData = $stationQuery->fetch(\PDO::FETCH_ASSOC)) {
+
+                    $stationData[$stationQueryData["id"]] = $stationQueryData;
+
+                    if (!in_array($stationQueryData["systemid"], $distinctSystems)) {
+                        $distinctSystems[] = $stationQueryData["systemid"];
+                    }
 
                 }
 
@@ -274,23 +283,23 @@
             if (!empty($distinctSystems)) {
 
                 $systemCounter = 0;
-                $queryConditions = [];
+                $systemQueryConditions = [];
                 foreach ($distinctSystems as $eachSystem) {
-                    $queryConditions[(":system_" . $systemCounter++)] = $eachSystem;
+                    $systemQueryConditions[(":system_" . $systemCounter++)] = $eachSystem;
                     $systemCounter++;
                 }
 
-                $checkQuery = $this->databaseConnection->prepare("
-                    SELECT id, name, regionid, regionname FROM evesystems WHERE id IN (" . implode(", ", array_keys($queryConditions)) . ")
+                $systemQuery = $this->databaseConnection->prepare("
+                    SELECT id, name, regionid, regionname FROM evesystems WHERE id IN (" . implode(", ", array_keys($systemQueryConditions)) . ")
                 ");
-                foreach ($queryConditions as $eachPlaceholder => $eachSystem) {
-                    $checkQuery->bindValue($eachPlaceholder, $eachSystem, \PDO::PARAM_INT);
+                foreach ($systemQueryConditions as $eachPlaceholder => $eachSystem) {
+                    $systemQuery->bindValue($eachPlaceholder, $eachSystem, \PDO::PARAM_INT);
                 }
-                $checkQuery->execute();
+                $systemQuery->execute();
 
-                while ($queryData = $checkQuery->fetch(\PDO::FETCH_ASSOC)) {
+                while ($systemQueryData = $systemQuery->fetch(\PDO::FETCH_ASSOC)) {
 
-                    $systemData[$queryData["id"]] = $queryData;
+                    $systemData[$systemQueryData["id"]] = $systemQueryData;
 
                 }
 
@@ -320,7 +329,7 @@
 
                     $startData = $stationData[$eachContract->startLocationID];
                     $eachContract->startLocation = $startData["name"];
-                    $eachContract->startSystemID = $startData["system_id"];
+                    $eachContract->startSystemID = $startData["systemid"];
                     $eachContract->startSystem = $systemData[$eachContract->startSystemID]["name"];
 
                 }
@@ -337,7 +346,7 @@
 
                     $endData = $stationData[$eachContract->endLocationID];
                     $eachContract->endLocation = $endData["name"];
-                    $eachContract->endSystemID = $endData["system_id"];
+                    $eachContract->endSystemID = $endData["systemid"];
                     $eachContract->endSystem = $systemData[$eachContract->endSystemID]["name"];
 
                 }

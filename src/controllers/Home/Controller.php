@@ -113,7 +113,7 @@
                     $this->versionVariables
                 );
 
-                $affiliationsCall = $esiHandler->call(endpoint: "/characters/affiliation/", characters: [$sourceCharacter], retries: 1);
+                $affiliationsCall = $esiHandler->call(method: "POST", endpoint: "/characters/affiliation", body: [$sourceCharacter], retries: 1);
 
                 if ($affiliationsCall["Success"]) {
 
@@ -157,7 +157,8 @@
             for ($page = 1; $page <= $maxPage; $page++) {
 
                 $contractsRequest = $esiHandler->call(
-                    endpoint: "/corporations/{corporation_id}/contracts/", 
+                    method: "GET", 
+                    endpoint: "/corporations/{corporation_id}/contracts", 
                     corporation_id: $this->sourceCorporationID, 
                     page: $page, 
                     retries: 1

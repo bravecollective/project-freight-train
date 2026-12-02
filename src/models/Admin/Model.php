@@ -78,8 +78,9 @@
                 }
 
                 $affiliationsCall = $this->esiHandler->call(
-                    endpoint: "/characters/affiliation/",
-                    characters: $charactersToCheck,
+                    method: "POST", 
+                    endpoint: "/characters/affiliation",
+                    body: $charactersToCheck,
                     retries: 1
                 );
 
@@ -115,8 +116,9 @@
                 }
 
                 $namesCall = $this->esiHandler->call(
-                    endpoint: "/universe/names/",
-                    ids: $idsToCheck,
+                    method: "POST", 
+                    endpoint: "/universe/names",
+                    body: $idsToCheck,
                     retries: 1
                 );
 
